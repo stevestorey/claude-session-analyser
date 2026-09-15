@@ -12,7 +12,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 
 /**
@@ -97,19 +99,23 @@ public final class Main implements Callable<Integer> {
             try {
                 Session s = parser.parse(f);
                 if (sinceTs != null) {
-                    // Re-build the Session record with only the messages on/after the cutoff;
-                    // drop the session entirely if nothing remains.
+                    // Re-build the Session record with only the messages on/after
+                    // the cutoff. Keep empty results for now — an empty parent may
+                    // still receive usage from its subagents below.
                     List<MessageUsage> filtered = s.usages().stream()
                             .filter(u -> !u.timestamp().isBefore(sinceTs))
                             .toList();
-                    if (filtered.isEmpty()) continue;
-                    s = new Session(s.sessionId(), s.file(), s.projectPath(), s.title(), filtered);
+                    s = new Session(s.sessionId(), s.file(), s.projectPath(),
+                            s.title(), s.parentSessionId(), filtered);
                 }
-                if (!s.usages().isEmpty()) sessions.add(s);
+                sessions.add(s);
             } catch (Exception e) {
                 System.err.println("WARN: could not parse " + f + ": " + e.getMessage());
             }
         }
+
+        sessions = attributeSubagents(sessions);
+        sessions.removeIf(s -> s.usages().isEmpty());
 
         // --session: deep-dive on one session and skip the overall report.
         if (sessionId != null) {
@@ -141,5 +147,32 @@ public final class Main implements Callable<Integer> {
         Report.print(System.out, rows, top, fmt,
                 agg.byModel(), agg.unknownTokens(), weekly, monthly);
         return 0;
+    }
+
+    /**
+     * Fold each subagent session's usage into the session that spawned it, so a
+     * session's reported cost includes the Task-tool agents it launched. An agent
+     * whose parent isn't in the list (e.g. the parent file is gone) is kept as a
+     * stand-alone row rather than dropped. Order of the input list is preserved.
+     */
+    static List<Session> attributeSubagents(List<Session> sessions) {
+        Map<String, Session> parents = new LinkedHashMap<>();
+        List<Session> agents = new ArrayList<>();
+        for (Session s : sessions) {
+            if (s.parentSessionId() == null) parents.put(s.sessionId(), s);
+            else agents.add(s);
+        }
+        for (Session a : agents) {
+            Session p = parents.get(a.parentSessionId());
+            if (p == null) {
+                parents.put(a.sessionId(), a);
+                continue;
+            }
+            List<MessageUsage> combined = new ArrayList<>(p.usages());
+            combined.addAll(a.usages());
+            parents.put(p.sessionId(), new Session(p.sessionId(), p.file(),
+                    p.projectPath(), p.title(), null, List.copyOf(combined)));
+        }
+        return new ArrayList<>(parents.values());
     }
 }

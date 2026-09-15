@@ -84,8 +84,16 @@ levels up instead. Agent files have no `ai-title` lines, so the title falls
 back to the `description` field of the sidecar `agent-*.meta.json` (which also
 carries `agentType` and the spawning Task call's `toolUseId`). Each agent line
 also has top-level `cwd`, `gitBranch`, and `sessionId` (= the *parent*
-session's id) — not currently used, but that's how a subagent's cost could be
-attributed back to the session that spawned it.
+session's id).
+
+**Subagent cost is attributed to the parent session.** The parser records the
+parent session id (from the directory the `subagents` folder sits in), and
+`Main.attributeSubagents` folds each agent's usages into the spawning session
+before reporting — so a session's row (and its `--session` deep dive) includes
+the Task-tool agents it launched, and agents don't appear as separate rows. An
+orphan agent whose parent file is missing is kept as a stand-alone row. A
+parent with no assistant turns of its own still appears if its agents had
+usage. Merging happens after `--since` filtering, on the surviving messages.
 
 In the table's `project` column the encoded-cwd label is shown with
 leading/trailing hyphens stripped and left-truncated (keeping the last 22

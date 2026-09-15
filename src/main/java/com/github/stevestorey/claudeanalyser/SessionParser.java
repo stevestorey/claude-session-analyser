@@ -122,7 +122,8 @@ public final class SessionParser {
         // meta.json carries the Task tool's human-readable description.
         if (title[0] == null) title[0] = metaDescription(file);
 
-        return new Session(sessionId, file, projectPath, title[0], List.copyOf(usages));
+        return new Session(sessionId, file, projectPath, title[0],
+                parentSessionId(file), List.copyOf(usages));
     }
 
     /**
@@ -135,12 +136,25 @@ public final class SessionParser {
     private static String projectLabel(Path file) {
         Path dir = file.getParent();
         if (dir == null) return "";
-        if ("subagents".equals(dir.getFileName().toString())
-                && dir.getParent() != null
-                && dir.getParent().getParent() != null) {
+        if (isSubagentDir(dir) && dir.getParent().getParent() != null) {
             return dir.getParent().getParent().getFileName().toString();
         }
         return dir.getFileName().toString();
+    }
+
+    /**
+     * Parent session id for a subagent transcript — the directory the
+     * {@code subagents} folder sits in — or {@code null} for a top-level session.
+     */
+    private static String parentSessionId(Path file) {
+        Path dir = file.getParent();
+        return dir != null && isSubagentDir(dir)
+                ? dir.getParent().getFileName().toString()
+                : null;
+    }
+
+    private static boolean isSubagentDir(Path dir) {
+        return "subagents".equals(dir.getFileName().toString()) && dir.getParent() != null;
     }
 
     /**

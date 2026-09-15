@@ -18,6 +18,11 @@ import java.util.Optional;
  * {@code ai-title} lines (the last one wins — the CLI regenerates titles as the
  * conversation evolves); {@code null} when the session has none.
  *
+ * <p>{@code parentSessionId} is set only for subagent transcripts (files nested
+ * at {@code <project>/<parentSessionId>/subagents/agent-*.jsonl}); it names the
+ * session whose Task call spawned the agent, so its cost can be attributed back.
+ * {@code null} for ordinary top-level sessions.
+ *
  * <p>{@code usages} contains exactly one entry per assistant message; non-assistant
  * lines (user messages, system events, summaries…) are dropped during parsing.
  * The list may be empty for a session that contained no assistant turns.
@@ -27,6 +32,7 @@ public record Session(
         Path file,
         String projectPath,
         String title,
+        String parentSessionId,
         List<MessageUsage> usages) {
 
     /** Earliest assistant-message timestamp, or empty if the session has no usages. */
