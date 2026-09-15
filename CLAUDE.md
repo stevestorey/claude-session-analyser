@@ -32,7 +32,7 @@ Toolchain on this host: Amazon Corretto 25.0.3, Maven 3.9.15.
 
 ## Build setup
 
-The pom inherits from `spring-boot-starter-parent:4.0.6` purely for **dependency
+The pom inherits from `spring-boot-starter-parent:4.1.1` purely for **dependency
 management** — this is not a Spring Boot application. Versions for
 `jackson-databind`, `junit-jupiter`, and `assertj-core` come from the BOM and
 are intentionally not pinned here. Picocli is not managed by Spring Boot, so
@@ -45,7 +45,7 @@ Two pieces of inherited config are overridden:
   the parent's pluginManagement injects parameters that the stand-alone shade
   plugin (which we use for our runnable fat jar) doesn't recognise.
 
-Notable major-version implications of Spring Boot 4.0.6:
+Notable major-version implications of Spring Boot 4.1.1:
 - **Jackson 3.x** — package rename: imports use `tools.jackson.databind.*`,
   not `com.fasterxml.jackson.databind.*`. Also `JsonNode.asText()` is
   deprecated in favour of `asString()`.
