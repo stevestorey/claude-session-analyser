@@ -110,7 +110,9 @@ public final class SessionParser {
                         cw5m = longValue(usage, "cache_creation_input_tokens");
                     }
 
-                    usages.add(new MessageUsage(ts, model, input, output, cw5m, cw1h, cacheRead));
+                    boolean fast = "fast".equals(text(usage, "speed"));
+
+                    usages.add(new MessageUsage(ts, model, input, output, cw5m, cw1h, cacheRead, fast));
                 } catch (Exception ignored) {
                     // Skip malformed lines silently — partial files happen and
                     // we'd rather report what we can than fail the whole session.

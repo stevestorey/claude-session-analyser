@@ -12,8 +12,14 @@ import com.github.stevestorey.claudeanalyser.model.ModelRates;
  * {@code claude-opus-}, {@code claude-sonnet-}, {@code claude-haiku-}, plus the
  * legacy {@code claude-3-*} id format) so that minor version bumps
  * (4-7, 4-6, 4-5-20250929 …) all resolve to the same rate card without code
- * changes. If/when Anthropic changes published prices, edit the
- * {@code ModelRates} constants below.
+ * changes. Where a generation changed price within a family (Opus 4/4.1 vs 4.5+,
+ * Sonnet 4.x vs 5, Fable 5 vs 5.1) a more specific prefix is tested first.
+ * If/when Anthropic changes published prices, edit the {@code ModelRates}
+ * constants below.
+ *
+ * <p>Fast mode ({@code usage.speed == "fast"}, Opus 5 / 4.8 only) is billed at a
+ * premium $10/$50 base with the usual cache multipliers stacked on top, which
+ * happens to be the same card as Fable 5.
  *
  * <p>Anything that isn't a recognised Anthropic model — including local models like
  * {@code gemma-*.gguf} that show up in the data — resolves to {@link ModelRates#ZERO},
@@ -23,8 +29,14 @@ import com.github.stevestorey.claudeanalyser.model.ModelRates;
 public final class Pricing {
 
     // Per-MTok USD. Order: input, output, cache-write-5m, cache-write-1h, cache-read.
+    // Fable 5.1 / Mythos 5.1 cache reads are 0.025x input rather than the usual 0.1x.
+    private static final ModelRates FABLE_5_1  = new ModelRates(10.00, 50.00, 12.50, 20.00, 0.25);
     private static final ModelRates FABLE_5    = new ModelRates(10.00, 50.00, 12.50, 20.00, 1.00);
-    private static final ModelRates OPUS_4     = new ModelRates( 5.00, 25.00,  6.25, 10.00, 0.50);
+    private static final ModelRates OPUS_FAST  = FABLE_5;
+    private static final ModelRates OPUS_4_5   = new ModelRates( 5.00, 25.00,  6.25, 10.00, 0.50);
+    // Opus 4 and 4.1 (pre-4.5) were priced at the old Opus 3 tier.
+    private static final ModelRates OPUS_4     = new ModelRates(15.00, 75.00, 18.75, 30.00, 1.50);
+    private static final ModelRates SONNET_5   = new ModelRates( 2.00, 10.00,  2.50,  4.00, 0.20);
     private static final ModelRates SONNET_4   = new ModelRates( 3.00, 15.00,  3.75,  6.00, 0.30);
     private static final ModelRates HAIKU_4    = new ModelRates( 1.00,  5.00,  1.25,  2.00, 0.10);
     // Legacy claude-3-* id format (older ids put the major version before the tier).
@@ -40,13 +52,28 @@ public final class Pricing {
      * the model isn't a known Anthropic family. Null-safe.
      */
     public static ModelRates rates(String model) {
+        return rates(model, false);
+    }
+
+    /**
+     * As {@link #rates(String)}, but applies fast-mode pricing when {@code fast}
+     * is set and the model is one that offers it (the Opus family).
+     */
+    public static ModelRates rates(String model, boolean fast) {
         if (model == null) return ModelRates.ZERO;
         var m = model.toLowerCase();
         // Guarded patterns let the switch match by prefix instead of exact value,
         // which keeps the code working as Anthropic ships new minor revisions.
+        // More specific prefixes must precede the family-wide fallbacks.
         return switch (m) {
-            case String s when s.startsWith("claude-fable-")  -> FABLE_5;
-            case String s when s.startsWith("claude-opus-")   -> OPUS_4;
+            case String s when s.startsWith("claude-fable-5-1")
+                            || s.startsWith("claude-mythos-5-1") -> FABLE_5_1;
+            case String s when s.startsWith("claude-fable-")
+                            || s.startsWith("claude-mythos-")    -> FABLE_5;
+            case String s when s.startsWith("claude-opus-4-1")
+                            || s.startsWith("claude-opus-4-2025") -> OPUS_4;
+            case String s when s.startsWith("claude-opus-")   -> fast ? OPUS_FAST : OPUS_4_5;
+            case String s when s.startsWith("claude-sonnet-5") -> SONNET_5;
             case String s when s.startsWith("claude-sonnet-") -> SONNET_4;
             case String s when s.startsWith("claude-haiku-")  -> HAIKU_4;
             // Legacy claude-3-* ids; 3-5-haiku must be tested before 3-haiku.
@@ -72,7 +99,7 @@ public final class Pricing {
      * the input {@link MessageUsage}.
      */
     public static Cost cost(MessageUsage u) {
-        var r = rates(u.model());
+        var r = rates(u.model(), u.fast());
         double input  = u.inputTokens()  * r.input()  / 1_000_000.0;
         double output = u.outputTokens() * r.output() / 1_000_000.0;
         double cw     = u.cacheCreate5mTokens() * r.cacheWrite5m() / 1_000_000.0

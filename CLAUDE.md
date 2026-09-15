@@ -135,14 +135,27 @@ but $0 cost, by design.
 
 ## Pricing table (USD per 1M tokens, public list)
 
-Mapping is by family prefix so minor version bumps don't break it.
+Mapping is by family prefix so minor version bumps don't break it; where a
+generation changed price within a family, a more specific prefix is tested first.
+Source: https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-09-15).
 
-| family    | input | output | cache write 5m | cache write 1h | cache read |
-|-----------|------:|-------:|---------------:|---------------:|-----------:|
-| Fable 5    | 10.00 | 50.00 | 12.50          | 20.00          | 1.00       |
-| Opus 4.x   |  5.00 | 25.00 |  6.25          | 10.00          | 0.50       |
-| Sonnet 4.x |  3.00 | 15.00 |  3.75          |  6.00          | 0.30       |
-| Haiku 4.x  |  1.00 |  5.00 |  1.25          |  2.00          | 0.10       |
+| family / prefix                              | input | output | cache write 5m | cache write 1h | cache read |
+|----------------------------------------------|------:|-------:|---------------:|---------------:|-----------:|
+| Fable 5.1, Mythos 5.1 (`*-5-1`)              | 10.00 | 50.00  | 12.50          | 20.00          | 0.25       |
+| Fable 5, Mythos 5                            | 10.00 | 50.00  | 12.50          | 20.00          | 1.00       |
+| Opus 4.5+ / Opus 5 (`claude-opus-*`)         |  5.00 | 25.00  |  6.25          | 10.00          | 0.50       |
+| Opus 4 / 4.1 (`claude-opus-4-2025…`, `-4-1`) | 15.00 | 75.00  | 18.75          | 30.00          | 1.50       |
+| Sonnet 5 (`claude-sonnet-5*`)                |  2.00 | 10.00  |  2.50          |  4.00          | 0.20       |
+| Sonnet 4.x                                   |  3.00 | 15.00  |  3.75          |  6.00          | 0.30       |
+| Haiku 4.x                                    |  1.00 |  5.00  |  1.25          |  2.00          | 0.10       |
+
+Fable 5.1 / Mythos 5.1 cache reads are 0.025× input rather than the usual 0.1×.
+
+**Fast mode:** `message.usage.speed` is `"standard"` or `"fast"`. Fast mode
+(Opus 5 / 4.8 only) bills at $10/$50 with the normal cache multipliers stacked —
+the same card as Fable 5. The parser records `MessageUsage.fast` and
+`Pricing.cost` applies the premium card for Opus when set; the flag is ignored
+for other families.
 
 Legacy `claude-3-*` ids are also mapped (Opus 3: 15/75, Sonnet 3.x: 3/15,
 Haiku 3.5: 0.80/4, Haiku 3: 0.25/1.25, cache rates at the standard 1.25×/2×/0.1×

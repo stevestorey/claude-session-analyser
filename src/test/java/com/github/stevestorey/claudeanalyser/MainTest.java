@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class MainTest {
 
     private static MessageUsage usage(String ts, long input) {
-        return new MessageUsage(Instant.parse(ts), "claude-opus-4-7", input, 1, 0, 0, 0);
+        return new MessageUsage(Instant.parse(ts), "claude-opus-4-7", input, 1, 0, 0, 0, false);
     }
 
     private static Session session(String id, String parentId, MessageUsage... usages) {
