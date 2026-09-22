@@ -85,6 +85,22 @@ class PricingTest {
         assertThat(Pricing.rates("claude-sonnet-5", true)).isEqualTo(Pricing.rates("claude-sonnet-5"));
     }
 
+    @Test void opus55IsCheaperThanOpus5() {
+        var u = new MessageUsage(Instant.EPOCH, "claude-opus-5-5",
+                1_000_000, 1_000_000, 1_000_000, 1_000_000, 1_000_000, false);
+        var c = Pricing.cost(u);
+        assertThat(c.input()).isCloseTo(4.00, within(1e-9));
+        assertThat(c.output()).isCloseTo(20.00, within(1e-9));
+        assertThat(c.cacheWrite()).isCloseTo(5.00 + 8.00, within(1e-9));
+        assertThat(c.cacheRead()).isCloseTo(0.20, within(1e-9));
+        assertThat(Pricing.rates("claude-opus-5").input()).isEqualTo(5.00);
+    }
+
+    @Test void fastModeOpus55() {
+        var fast = new MessageUsage(Instant.EPOCH, "claude-opus-5-5", 1_000_000, 1_000_000, 0, 0, 1_000_000, true);
+        assertThat(Pricing.cost(fast).total()).isCloseTo(8.00 + 40.00 + 0.40, within(1e-9));
+    }
+
     @Test void legacyClaude3Families() {
         assertThat(Pricing.rates("claude-3-opus-20240229").input()).isEqualTo(15.00);
         assertThat(Pricing.rates("claude-3-5-sonnet-20241022").input()).isEqualTo(3.00);

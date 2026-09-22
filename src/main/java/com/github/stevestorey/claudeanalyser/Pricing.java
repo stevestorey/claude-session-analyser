@@ -12,14 +12,14 @@ import com.github.stevestorey.claudeanalyser.model.ModelRates;
  * {@code claude-opus-}, {@code claude-sonnet-}, {@code claude-haiku-}, plus the
  * legacy {@code claude-3-*} id format) so that minor version bumps
  * (4-7, 4-6, 4-5-20250929 …) all resolve to the same rate card without code
- * changes. Where a generation changed price within a family (Opus 4/4.1 vs 4.5+,
+ * changes. Where a generation changed price within a family (Opus 4/4.1 vs 4.5+ vs 5.5,
  * Sonnet 4.x vs 5, Fable 5 vs 5.1) a more specific prefix is tested first.
  * If/when Anthropic changes published prices, edit the {@code ModelRates}
  * constants below.
  *
- * <p>Fast mode ({@code usage.speed == "fast"}, Opus 5 / 4.8 only) is billed at a
- * premium $10/$50 base with the usual cache multipliers stacked on top, which
- * happens to be the same card as Fable 5.
+ * <p>Fast mode ({@code usage.speed == "fast"}, Opus 5.5 / 5 / 4.8 only) is billed at a
+ * premium base with the usual cache multipliers stacked on top: $10/$50 for
+ * Opus 5 / 4.8 (the same card as Fable 5) and $8/$40 for Opus 5.5.
  *
  * <p>Anything that isn't a recognised Anthropic model — including local models like
  * {@code gemma-*.gguf} that show up in the data — resolves to {@link ModelRates#ZERO},
@@ -33,6 +33,9 @@ public final class Pricing {
     private static final ModelRates FABLE_5_1  = new ModelRates(10.00, 50.00, 12.50, 20.00, 0.25);
     private static final ModelRates FABLE_5    = new ModelRates(10.00, 50.00, 12.50, 20.00, 1.00);
     private static final ModelRates OPUS_FAST  = FABLE_5;
+    // Opus 5.5 dropped the price below Opus 5; cache reads are 0.05x input. Fast mode is 2x.
+    private static final ModelRates OPUS_5_5      = new ModelRates( 4.00, 20.00,  5.00,  8.00, 0.20);
+    private static final ModelRates OPUS_5_5_FAST = new ModelRates( 8.00, 40.00, 10.00, 16.00, 0.40);
     private static final ModelRates OPUS_4_5   = new ModelRates( 5.00, 25.00,  6.25, 10.00, 0.50);
     // Opus 4 and 4.1 (pre-4.5) were priced at the old Opus 3 tier.
     private static final ModelRates OPUS_4     = new ModelRates(15.00, 75.00, 18.75, 30.00, 1.50);
@@ -70,6 +73,7 @@ public final class Pricing {
                             || s.startsWith("claude-mythos-5-1") -> FABLE_5_1;
             case String s when s.startsWith("claude-fable-")
                             || s.startsWith("claude-mythos-")    -> FABLE_5;
+            case String s when s.startsWith("claude-opus-5-5") -> fast ? OPUS_5_5_FAST : OPUS_5_5;
             case String s when s.startsWith("claude-opus-4-1")
                             || s.startsWith("claude-opus-4-2025") -> OPUS_4;
             case String s when s.startsWith("claude-opus-")   -> fast ? OPUS_FAST : OPUS_4_5;
