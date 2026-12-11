@@ -101,6 +101,55 @@ class PricingTest {
         assertThat(Pricing.cost(fast).total()).isCloseTo(8.00 + 40.00 + 0.40, within(1e-9));
     }
 
+    @Test void fable52() {
+        var u = new MessageUsage(Instant.EPOCH, "claude-fable-5-2",
+                1_000_000, 1_000_000, 1_000_000, 1_000_000, 1_000_000, false);
+        var c = Pricing.cost(u);
+        assertThat(c.input()).isCloseTo(8.00, within(1e-9));
+        assertThat(c.output()).isCloseTo(40.00, within(1e-9));
+        assertThat(c.cacheWrite()).isCloseTo(10.00 + 16.00, within(1e-9));
+        assertThat(c.cacheRead()).isCloseTo(0.20, within(1e-9));
+        assertThat(Pricing.rates("claude-mythos-5-2")).isEqualTo(Pricing.rates("claude-fable-5-2"));
+    }
+
+    @Test void fastModeFable52() {
+        var fast = new MessageUsage(Instant.EPOCH, "claude-fable-5-2", 1_000_000, 1_000_000, 0, 0, 1_000_000, true);
+        assertThat(Pricing.cost(fast).total()).isCloseTo(16.00 + 80.00 + 0.40, within(1e-9));
+        // Fable 5.1 has no fast mode.
+        assertThat(Pricing.rates("claude-fable-5-1", true)).isEqualTo(Pricing.rates("claude-fable-5-1"));
+    }
+
+    @Test void sonnet55CheaperCacheReads() {
+        var u = new MessageUsage(Instant.EPOCH, "claude-sonnet-5-5",
+                1_000_000, 1_000_000, 1_000_000, 1_000_000, 1_000_000, false);
+        var c = Pricing.cost(u);
+        assertThat(c.input()).isCloseTo(2.00, within(1e-9));
+        assertThat(c.output()).isCloseTo(10.00, within(1e-9));
+        assertThat(c.cacheWrite()).isCloseTo(2.50 + 4.00, within(1e-9));
+        assertThat(c.cacheRead()).isCloseTo(0.10, within(1e-9));
+    }
+
+    @Test void haiku55ShortPrompt() {
+        var u = new MessageUsage(Instant.EPOCH, "claude-haiku-5-5", 40_000, 1_000_000, 20_000, 10_000, 30_000, false);
+        var c = Pricing.cost(u);
+        assertThat(c.input()).isCloseTo(40_000 * 0.10 / 1e6, within(1e-12));
+        assertThat(c.output()).isCloseTo(0.50, within(1e-12));
+        assertThat(c.cacheWrite()).isCloseTo((20_000 * 0.125 + 10_000 * 0.20) / 1e6, within(1e-12));
+        assertThat(c.cacheRead()).isCloseTo(30_000 * 0.01 / 1e6, within(1e-12));
+    }
+
+    @Test void haiku55LongPromptCountsCachedTokens() {
+        // 1k uncached input + 100k cache read = 101k prompt tokens: over the threshold.
+        var u = new MessageUsage(Instant.EPOCH, "claude-haiku-5-5", 1_000, 1_000_000, 0, 0, 100_000, false);
+        var c = Pricing.cost(u);
+        assertThat(c.input()).isCloseTo(1_000 * 0.50 / 1e6, within(1e-12));
+        assertThat(c.output()).isCloseTo(2.50, within(1e-12));
+        assertThat(c.cacheRead()).isCloseTo(100_000 * 0.05 / 1e6, within(1e-12));
+        // Exactly 100k stays on the short card.
+        assertThat(Pricing.rates("claude-haiku-5-5", false, 100_000).input()).isEqualTo(0.10);
+        assertThat(Pricing.rates("claude-haiku-4-5-20251001").input()).isEqualTo(1.00);
+    }
+
     @Test void legacyClaude3Families() {
         assertThat(Pricing.rates("claude-3-opus-20240229").input()).isEqualTo(15.00);
         assertThat(Pricing.rates("claude-3-5-sonnet-20241022").input()).isEqualTo(3.00);

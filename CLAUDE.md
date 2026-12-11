@@ -137,27 +137,36 @@ but $0 cost, by design.
 
 Mapping is by family prefix so minor version bumps don't break it; where a
 generation changed price within a family, a more specific prefix is tested first.
-Source: https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-09-22).
+Source: https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-11).
 
 | family / prefix                              | input | output | cache write 5m | cache write 1h | cache read |
 |----------------------------------------------|------:|-------:|---------------:|---------------:|-----------:|
+| Fable 5.2, Mythos 5.2 (`*-5-2`)              |  8.00 | 40.00  | 10.00          | 16.00          | 0.20       |
 | Fable 5.1, Mythos 5.1 (`*-5-1`)              | 10.00 | 50.00  | 12.50          | 20.00          | 0.25       |
 | Fable 5, Mythos 5                            | 10.00 | 50.00  | 12.50          | 20.00          | 1.00       |
 | Opus 5.5 (`claude-opus-5-5`)                 |  4.00 | 20.00  |  5.00          |  8.00          | 0.20       |
 | Opus 4.5+ / Opus 5 (`claude-opus-*`)         |  5.00 | 25.00  |  6.25          | 10.00          | 0.50       |
 | Opus 4 / 4.1 (`claude-opus-4-2025…`, `-4-1`) | 15.00 | 75.00  | 18.75          | 30.00          | 1.50       |
+| Sonnet 5.5 (`claude-sonnet-5-5`)             |  2.00 | 10.00  |  2.50          |  4.00          | 0.10       |
 | Sonnet 5 (`claude-sonnet-5*`)                |  2.00 | 10.00  |  2.50          |  4.00          | 0.20       |
 | Sonnet 4.x                                   |  3.00 | 15.00  |  3.75          |  6.00          | 0.30       |
+| Haiku 5.5, prompt ≤ 100K (`claude-haiku-5-5`)|  0.10 |  0.50  |  0.125         |  0.20          | 0.01       |
+| Haiku 5.5, prompt > 100K                     |  0.50 |  2.50  |  0.625         |  1.00          | 0.05       |
 | Haiku 4.x                                    |  1.00 |  5.00  |  1.25          |  2.00          | 0.10       |
 
-Fable 5.1 / Mythos 5.1 cache reads are 0.025× input and Opus 5.5's are 0.05×, rather than the usual 0.1×.
+Fable / Mythos 5.1 and 5.2 cache reads are 0.025× input and Opus 5.5's and Sonnet 5.5's
+are 0.05×, rather than the usual 0.1×.
+
+Haiku 5.5 is priced per request by prompt length: when input + cache writes + cache
+reads exceed 100,000 tokens, every token category on that request uses the higher card.
 
 **Fast mode:** `message.usage.speed` is `"standard"` or `"fast"`. Fast mode
-(Opus 5.5 / 5 / 4.8 only) bills at a premium with the normal cache multipliers
-stacked: $10/$50 for Opus 5 / 4.8 (the same card as Fable 5) and $8/$40 for
-Opus 5.5 (2× its standard card, including cache writes/reads). The parser records `MessageUsage.fast` and
-`Pricing.cost` applies the premium card for Opus when set; the flag is ignored
-for other families.
+(Opus 5.5 / 5, Fable / Mythos 5.2; Opus 4.8 until its removal on 2026-11-30) bills
+at a premium with the normal cache multipliers stacked: $10/$50 for Opus 5 / 4.8
+(the same card as Fable 5), $8/$40 for Opus 5.5 and $16/$80 for Fable / Mythos 5.2
+(2× their standard cards, including cache writes/reads). The parser records
+`MessageUsage.fast` and `Pricing.cost` applies the premium card for those models
+when set; the flag is ignored for other families.
 
 Legacy `claude-3-*` ids are also mapped (Opus 3: 15/75, Sonnet 3.x: 3/15,
 Haiku 3.5: 0.80/4, Haiku 3: 0.25/1.25, cache rates at the standard 1.25×/2×/0.1×
